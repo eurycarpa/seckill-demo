@@ -1,0 +1,87 @@
+# =============================================================================
+# Nginx 七层配置示例
+# 对应博文：§三.1（LVS DR 之后）、§三.2（limit_req）、§五.1（SSE）
+# 位置：LVS → Nginx → Spring Cloud Gateway → seckill-service Pod
+# =============================================================================
+
+upstream seckill_gateway {
+    # 多个 Gateway 实例，keepalive 防高并发 TCP 句柄耗尽（§三.2）
+    server 10.0.1.101:8080;
+    server 10.0.1.102:8080;
+    keepalive 512;
+}
+
+# -----------------------------------------------------------------------------
+# 限流 zone：单 IP 漏桶（§三.2）
+# $binary_remote_addr 按 IP 限；若有 uid Header 可改为 $http_x_user_id
+# -----------------------------------------------------------------------------
+limit_req_zone $binary_remote_addr zone=seckill_ip:20m rate=20r/s;
+
+server {
+    listen 443 ssl http2;
+    server_name seckill.example.com;
+
+    # -------------------------------------------------------------------------
+    # 静态资源走 CDN，此 server 只处理动态 API 回源（§二 动静分离）
+    # location /static/ { ... } 应配置 CDN 回源，不在此 Nginx 扛静态 QPS
+    # -------------------------------------------------------------------------
+
+    # -------------------------------------------------------------------------
+    # 抢票 API：限流 + 反代到 Gateway
+    # -------------------------------------------------------------------------
+    location /api/buy {
+        limit_req zone=seckill_ip burst=50 nodelay;
+
+        proxy_pass http://seckill_gateway;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+
+        # 透传客户端 Token / uid / ticketId，供 Gateway SeckillTokenGlobalFilter 验签
+        proxy_set_header X-Seckill-Token $http_x_seckill_token;
+        proxy_set_header X-User-Id $http_x_user_id;
+        proxy_set_header X-Ticket-Id $http_x_ticket_id;
+
+        # 限流/403 时极简响应（§九 带宽）
+        limit_req_status 429;
+    }
+
+    # -------------------------------------------------------------------------
+    # SSE 出票流（§五.1）— 必须关闭缓冲，否则事件攒在 Nginx 不推送
+    # -------------------------------------------------------------------------
+    location /api/order/stream {
+        limit_req zone=seckill_ip burst=10 nodelay;
+
+        proxy_pass http://seckill_gateway;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+
+        proxy_buffering off;
+        proxy_cache off;
+        chunked_transfer_encoding on;
+
+        # 排队超时 30s 时，读超时至少要 60s
+        proxy_read_timeout 60s;
+        proxy_send_timeout 60s;
+    }
+
+    # -------------------------------------------------------------------------
+    # 其他 API 默认反代 Gateway
+    # -------------------------------------------------------------------------
+    location /api/ {
+        limit_req zone=seckill_ip burst=30 nodelay;
+        proxy_pass http://seckill_gateway;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+    }
+}
+
+# -----------------------------------------------------------------------------
+# OS 内核建议（§八）：与 Nginx 同机部署时
+# net.core.somaxconn = 65535
+# net.ipv4.tcp_max_syn_backlog = 65535
+# net.ipv4.tcp_tw_reuse = 1
+# worker_connections 配合 worker_rlimit_nofile 提升至 100000+
+# -----------------------------------------------------------------------------

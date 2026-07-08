@@ -1,0 +1,5 @@
+seckill:
+  demo:
+    run-sequence: true
+  mq:
+    payment-timeout-seconds: 5

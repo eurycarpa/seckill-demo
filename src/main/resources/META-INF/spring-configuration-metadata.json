@@ -1,0 +1,188 @@
+{
+  "groups": [
+    {
+      "name": "seckill",
+      "type": "com.blog.seckill.demo.config.SeckillProperties",
+      "sourceType": "com.blog.seckill.demo.config.SeckillProperties",
+      "description": "秒杀示例代码统一配置。"
+    },
+    {
+      "name": "seckill.token",
+      "type": "com.blog.seckill.demo.config.SeckillProperties$Token",
+      "sourceType": "com.blog.seckill.demo.config.SeckillProperties",
+      "sourceMethod": "getToken()"
+    },
+    {
+      "name": "seckill.security",
+      "type": "com.blog.seckill.demo.config.SeckillProperties$Security",
+      "sourceType": "com.blog.seckill.demo.config.SeckillProperties",
+      "sourceMethod": "getSecurity()"
+    },
+    {
+      "name": "seckill.stock",
+      "type": "com.blog.seckill.demo.config.SeckillProperties$Stock",
+      "sourceType": "com.blog.seckill.demo.config.SeckillProperties",
+      "sourceMethod": "getStock()"
+    },
+    {
+      "name": "seckill.redis",
+      "type": "com.blog.seckill.demo.config.SeckillProperties$Redis",
+      "sourceType": "com.blog.seckill.demo.config.SeckillProperties",
+      "sourceMethod": "getRedis()"
+    },
+    {
+      "name": "seckill.outbox",
+      "type": "com.blog.seckill.demo.config.SeckillProperties$Outbox",
+      "sourceType": "com.blog.seckill.demo.config.SeckillProperties",
+      "sourceMethod": "getOutbox()"
+    },
+    {
+      "name": "seckill.demo",
+      "type": "com.blog.seckill.demo.config.SeckillProperties$Demo",
+      "sourceType": "com.blog.seckill.demo.config.SeckillProperties",
+      "sourceMethod": "getDemo()"
+    },
+    {
+      "name": "seckill.mq",
+      "type": "com.blog.seckill.demo.config.SeckillProperties$Mq",
+      "sourceType": "com.blog.seckill.demo.config.SeckillProperties",
+      "sourceMethod": "getMq()"
+    },
+    {
+      "name": "seckill.reconcile",
+      "type": "com.blog.seckill.demo.config.SeckillProperties$Reconcile",
+      "sourceType": "com.blog.seckill.demo.config.SeckillProperties",
+      "sourceMethod": "getReconcile()"
+    }
+  ],
+  "properties": [
+    {
+      "name": "seckill.token.secret",
+      "type": "java.lang.String",
+      "description": "HMAC Token 共享密钥（客户端/网关验签）。"
+    },
+    {
+      "name": "seckill.security.gateway-internal-secret",
+      "type": "java.lang.String",
+      "description": "Gateway → Pod 内网 Attestation HMAC 密钥。"
+    },
+    {
+      "name": "seckill.security.admin-api-key",
+      "type": "java.lang.String",
+      "description": "/api/admin/* 请求头 X-Admin-Key 的值。"
+    },
+    {
+      "name": "seckill.stock.shard-count",
+      "type": "java.lang.Integer",
+      "description": "Redis 库存分片数量。",
+      "defaultValue": 10
+    },
+    {
+      "name": "seckill.stock.max-fallback-attempts",
+      "type": "java.lang.Integer",
+      "description": "分片 Fallback 最大探测次数。",
+      "defaultValue": 3
+    },
+    {
+      "name": "seckill.redis.host",
+      "type": "java.lang.String",
+      "description": "Redis 主机。",
+      "defaultValue": "127.0.0.1"
+    },
+    {
+      "name": "seckill.redis.port",
+      "type": "java.lang.Integer",
+      "description": "Redis 端口。",
+      "defaultValue": 6379
+    },
+    {
+      "name": "seckill.redis.password",
+      "type": "java.lang.String",
+      "description": "Redis 密码（可选）。"
+    },
+    {
+      "name": "seckill.redis.timeout-ms",
+      "type": "java.lang.Integer",
+      "description": "Redis 连接/命令超时（毫秒）。",
+      "defaultValue": 2000
+    },
+    {
+      "name": "seckill.outbox.dispatch-interval-ms",
+      "type": "java.lang.Long",
+      "description": "Outbox 调度扫描间隔（毫秒）。",
+      "defaultValue": 1000
+    },
+    {
+      "name": "seckill.demo.run-sequence",
+      "type": "java.lang.Boolean",
+      "description": "启动后运行 Demo 时序（预扣→创单→取消）。",
+      "defaultValue": false
+    },
+    {
+      "name": "seckill.demo.pressure-test",
+      "type": "java.lang.Boolean",
+      "description": "启动后运行本地高并发压测。",
+      "defaultValue": false
+    },
+    {
+      "name": "seckill.demo.auto-seed",
+      "type": "java.lang.Boolean",
+      "description": "启动时自动写入 Demo 场次库存。",
+      "defaultValue": true
+    },
+    {
+      "name": "seckill.demo.ticket-id",
+      "type": "java.lang.Long",
+      "description": "Demo 场次 ID。",
+      "defaultValue": 10086
+    },
+    {
+      "name": "seckill.demo.total-stock",
+      "type": "java.lang.Integer",
+      "description": "Demo 总库存。",
+      "defaultValue": 100
+    },
+    {
+      "name": "seckill.demo.price-cent",
+      "type": "java.lang.Long",
+      "description": "Demo 票价（分）。",
+      "defaultValue": 8800
+    },
+    {
+      "name": "seckill.demo.price-version",
+      "type": "java.lang.Long",
+      "description": "Demo 价格版本号。",
+      "defaultValue": 12
+    },
+    {
+      "name": "seckill.mq.sync-mode",
+      "type": "java.lang.Boolean",
+      "description": "进程内模拟 MQ 消费与延迟取消。",
+      "defaultValue": true
+    },
+    {
+      "name": "seckill.mq.payment-timeout-seconds",
+      "type": "java.lang.Integer",
+      "description": "未支付超时秒数（延迟取消）。",
+      "defaultValue": 600
+    },
+    {
+      "name": "seckill.reconcile.enabled",
+      "type": "java.lang.Boolean",
+      "description": "是否启用库存对账定时任务。",
+      "defaultValue": false
+    },
+    {
+      "name": "seckill.reconcile.ticket-id",
+      "type": "java.lang.Long",
+      "description": "对账目标场次 ID。",
+      "defaultValue": 10086
+    },
+    {
+      "name": "seckill.reconcile.cron",
+      "type": "java.lang.String",
+      "description": "对账任务 Cron 表达式。",
+      "defaultValue": "0 0/5 * * * ?"
+    }
+  ]
+}

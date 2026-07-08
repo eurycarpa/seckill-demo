@@ -1,0 +1,14 @@
+{
+  "readingPath": [
+    "SeckillApplication.java",
+    "SeckillController.java",
+    "GatewayAttestationService.java",
+    "OrderMessageProducer.java",
+    "OrderOutboxDispatcher.java",
+    "application.yml",
+    "SeckillTokenGlobalFilter.java",
+    "RedisStockService.java",
+    "deduct.lua",
+    "enqueue_outbox.lua"
+  ]
+}

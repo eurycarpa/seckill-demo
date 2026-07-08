@@ -1,0 +1,100 @@
+# =============================================================================
+# Spring Cloud Gateway 配置示例
+# 对应博文：§二（Token/路由）、§三（限流）、§五.1（SSE）
+# 部署位置：Nginx 之后，seckill-service Pod 之前
+# =============================================================================
+
+spring:
+  application:
+    name: seckill-gateway
+
+  cloud:
+    # -------------------------------------------------------------------------
+    # Nacos 服务发现：lb://seckill-service 解析到多个 Pod
+    # -------------------------------------------------------------------------
+    nacos:
+      discovery:
+        server-addr: ${NACOS_ADDR:127.0.0.1:8848}
+
+    # -------------------------------------------------------------------------
+    # Gateway Sentinel（入口级限流，见 GatewaySentinelConfigNotes.java）
+    # Dashboard「网关流控规则」或 Nacos gateway-flow-rules 推送
+    # -------------------------------------------------------------------------
+    sentinel:
+      transport:
+        dashboard: ${SENTINEL_DASHBOARD:127.0.0.1:8080}
+      scg:
+        fallback:
+          # 被限流时返回极简 JSON（§九 减少带宽）
+          mode: response
+          response-status: 429
+          response-body: '{"code":429,"msg":"too many requests"}'
+
+    gateway:
+      # SSE 长连接需要更长超时（§五.1）
+      httpclient:
+        response-timeout: 60s
+        pool:
+          type: elastic
+          max-connections: 10000
+
+      routes:
+        # -----------------------------------------------------------------------
+        # 路由 1：抢票写接口 — 必须过 Token 验签 Filter
+        # -----------------------------------------------------------------------
+        - id: seckill_buy_route
+          uri: lb://seckill-service
+          predicates:
+            - Path=/api/buy
+            - Method=POST
+          filters:
+            # 自定义 SeckillTokenGlobalFilter 通过 @Component 全局生效，Order=-100
+            # 可选：按 IP 限流（需 Redis Reactive）
+            # - name: RequestRateLimiter
+            #   args:
+            #     redis-rate-limiter.replenishRate: 10
+            #     redis-rate-limiter.burstCapacity: 20
+            #     key-resolver: "#{@ipKeyResolver}"
+
+        # -----------------------------------------------------------------------
+        # 路由 2：SSE 出票推送（§五.1）
+        # Nginx 侧也必须 proxy_buffering off，见 nginx-seckill.conf.example
+        # -----------------------------------------------------------------------
+        - id: seckill_sse_route
+          uri: lb://seckill-service
+          predicates:
+            - Path=/api/order/stream
+            - Method=GET
+          metadata:
+            response-timeout: 60000
+
+        # -----------------------------------------------------------------------
+        # 路由 3：服务器时间 — 倒计时校准（§二），无需 Token
+        # -----------------------------------------------------------------------
+        - id: seckill_time_route
+          uri: lb://seckill-service
+          predicates:
+            - Path=/api/time
+
+        # -----------------------------------------------------------------------
+        # 路由 4：订单状态轮询 — SSE 降级兜底（§五.1）
+        # -----------------------------------------------------------------------
+        - id: seckill_order_status_route
+          uri: lb://seckill-service
+          predicates:
+            - Path=/api/order/status
+
+        # -----------------------------------------------------------------------
+        # 路由 5：场次详情 — 读多，可缓存（§四.4 展示价 + price_version）
+        # -----------------------------------------------------------------------
+        - id: seckill_detail_route
+          uri: lb://seckill-service
+          predicates:
+            - Path=/api/ticket/detail/**
+
+# =============================================================================
+# HMAC 验签密钥 — 与 seckill-service、网关 Filter 共用，从配置中心注入
+# =============================================================================
+seckill:
+  token:
+    shared-secret: ${SECKILL_HMAC_SECRET:change-me-in-production}
