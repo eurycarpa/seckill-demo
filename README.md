@@ -1,8 +1,9 @@
-# 秒杀系统代码示例代码（Spring Boot）
+# 秒杀系统核心示例代码（Spring Boot）
 
-对应博文：[01 - 如何设计一个绝不超卖的秒杀系统？](/post/high-concurrency-ticket-system)
+本仓库是基于 **Spring Boot 3.3 + Redisson** 构建的高并发抢票/秒杀系统核心示例代码。本示例完整保留了生产级全链路注释，旨在以最小可行化的方式演示高并发下的秒杀防御策略。
 
-基于 **Spring Boot 3.3 + Redisson** 的可运行 Web 服务，保留博文全链路注释源码。
+👉 **详细架构设计与踩坑分析请参阅我的博客文章**：[01 - 如何设计一个绝不超卖的秒杀系统？ (http://blog.heidong.icu/#/post/high-concurrency-ticket-system)](http://blog.heidong.icu/#/post/high-concurrency-ticket-system)
+
 
 ## 全链路拓扑（文章 §一 ~ §三）
 
@@ -27,89 +28,68 @@
 【Redis / RocketMQ / MySQL】
 ```
 
-## Sentinel 在哪？（两层，不重复）
+## Gateway 核心设计与配置
 
-| 位置 | 文件 | 作用 |
+本仓库包含网关层（Spring Cloud Gateway）的核心防刷和安全逻辑：
+
+| 网关组件 | 对应文件 | 设计目的 |
 | --- | --- | --- |
-| **Gateway** | `gateway/GatewaySentinelConfigNotes.java` | 路由级入口限流，挡集群整体过载，通常快速失败 |
-| **Pod** | `config/SentinelConfigNotes.java` | `@SentinelResource("seckillBuy")` 预热排队，应对 GC 冷启动（§三.3 重点） |
+| **HMAC Token 验签 Filter** | `gateway/SeckillTokenGlobalFilter.java` | 实现防刷与接口防篡改校验（博文 §二） |
+| **动态路由定义说明** | `gateway/GatewayRouteDefinitionsNotes.java` | 规避客户端长链接对网关的影响（博文 §二、§五.1） |
+| **Gateway Sentinel 限流** | `gateway/GatewaySentinelConfigNotes.java` | 集群层入口限流防压垮配置（博文 §三） |
+| **Gateway 配置文件** | `gateway/application-gateway.yml.example` | 生产级网关路由、限流及安全过滤链配置模板 |
 
-中间还有 **Nginx limit_req**（不是 Sentinel）：单 IP 防刷（§三.2）。
+---
 
-## Gateway 里应该有什么？
+## 生产环境的简化与缺失部分（架构骨架说明）
 
-| 组件 | 文件 | 博文 |
-| --- | --- | --- |
-| HMAC Token 验签 Filter | `gateway/SeckillTokenGlobalFilter.java` | §二 |
-| 路由定义说明 | `gateway/GatewayRouteDefinitionsNotes.java` | §二、§五.1 |
-| Gateway Sentinel | `gateway/GatewaySentinelConfigNotes.java` | §三 |
-| application.yml 示例 | `gateway/application-gateway.yml.example` | 全文 |
+为了实现本地 **零依赖快速拉起与运行**，本示例代码对部分分布式中间件和外围系统进行了模拟与简化。如果您需要部署至生产环境，需要针对以下缺失部分进行完善：
 
-## Pod 内业务示例代码
+1. **网关层（Spring Cloud Gateway）的独立部署**：
+   - 本项目为了方便演示，将 Gateway 相关代码与业务逻辑放在了同一个 pom 依赖中。在实际生产中，网关应该作为一个**独立微服务 Pod 集群**部署在最前端。
+2. **RocketMQ（消息队列层）真实接入**：
+   - 本项目通过 `OrderMessageConsumer` 和 `OrderMessageProducer` 利用本地 JVM 的阻塞队列（`BlockingQueue`）模拟了消息队列的异步发单。
+   - 真实的分布式削峰需接入 RocketMQ 集群。高可靠的本地消息表及 Dead Letter 补偿设计思想已在 `mq/DeadLetterCompensationNotes.java` 中以注释和伪代码详细表达。
+3. **数据库连接与配置**：
+   - 示例中使用了单库单表 PostgreSQL 进行持久化。在高并发秒杀场景下，建议使用**分库分表**或物理隔离的秒杀库，防止抢购流量压垮核心业务主库。
+4. **Sentinel 规则与 Dashboard 接入**：
+   - 代码提供了 `@SentinelResource("seckillBuy")` 的预热排队规则（在 `config/SentinelConfigNotes.java` 中），但未配置真实的 Sentinel 控制台。生产环境需接入 Dashboard 以动态调整限流阈值。
 
-| 顺序 | 文件 | 章节 |
-| --- | --- | --- |
-| 0 | `SeckillApplication.java` | Spring Boot 入口 |
-| 1 | `api/SeckillController.java` | §四/§五 核心漏斗 |
-| 2 | `api/SseStreamController.java` | §五.1 SSE |
-| 3 | `api/TimeSyncController.java` | §二 倒计时 |
-| 4 | `api/PaymentCallbackController.java` | §四.4、§五.3 |
-| 5 | `token/SeckillTokenService.java` | §二 HMAC |
-| 6 | `cache/SoldOutLocalCache.java` | §四.1 |
-| 7 | `stock/*` + `lua/deduct.lua` | §四.2/§四.3/§四.4 |
-| 8 | `mq/*` + `mq/DeadLetterCompensationNotes.java` | §五、§六.2 |
-| 9 | `order/*` | §五.3、§六 |
-| 10 | `reconcile/StockReconcileJob.java` | §七.2 |
-| 11 | `infrastructure/MonitoringNotes.java` | §七.1 |
+---
 
-带 `*Notes` 后缀的文件为博文对照注释，不参与 Spring 组件扫描；同名无后缀类为实际 REST 实现。
+## 启动与运行指南
 
-## 本地运行
+### 1. 准备工作
 
-### 前置：Redis
+在本地运行该项目前，请确保您的开发环境满足以下要求：
+- **JDK 17** 或更高版本
+- **Maven 3.8+**
+- **Docker**（用于快速拉起数据库和缓存服务）
+
+### 2. 启动基础依赖服务（Redis & PostgreSQL）
+
+项目需要 **Redis 7** 与 **PostgreSQL 14+**。您可以通过以下 Docker 命令在本地一键拉起这些依赖：
 
 ```bash
-docker run -d -p 6379:6379 --name seckill-redis redis:7
-cd examples/seckill-demo
+# 启动 Redis
+docker run -d --name seckill-redis -p 6379:6379 redis:7
+
+# 启动 PostgreSQL（并自动创建 seckill 数据库）
+docker run -d --name seckill-postgres -p 5432:5432 -e POSTGRES_DB=seckill -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=postgres postgres:15
+```
+
+> [!TIP]
+> 启动 PostgreSQL 后，请确保您的数据库连接地址为 `jdbc:postgresql://localhost:5432/seckill`，用户名/密码为 `postgres/postgres`。如果需要修改，可前往 `src/main/resources/application.yml` 进行配置调整。
+
+### 3. 构建与运行项目
+
+在项目根目录（`examples/seckill-demo`）下执行以下 Maven 命令编译并启动服务：
+
+```bash
 mvn spring-boot:run
 ```
 
-服务默认监听 <http://localhost:8080>。
-
-### HTTP 接口
-
-| 方法 | 路径 | 说明 |
-| --- | --- | --- |
-| GET | `/api/health` | 健康检查（含 Redis 探测） |
-| GET | `/api/time` | 服务器时间同步（§二） |
-| GET | `/api/token?userId=&ticketId=` | Demo 用 HMAC Token 生成 |
-| POST | `/api/buy` | 抢票主流程（§四/§五） |
-| GET | `/api/order/stream?requestId=` | SSE 出票推送（§五.1） |
-| POST | `/api/payment/callback` | 支付回调示例代码 |
-| POST | `/api/admin/tickets/{id}/seed` | 初始化场次库存（需 `X-Admin-Key`） |
-| POST | `/api/admin/tickets/{id}/snapshot` | 查询 Redis 库存快照（需 `X-Admin-Key`） |
-
-管理接口请求头：`X-Admin-Key: <seckill.security.admin-api-key>`
-
-Gateway 验签通过后应下传 `X-Gateway-Attestation`（HMAC 内网凭证），详见 `security/GatewayAttestationService.java`。
-
-### 调用示例
-
-```bash
-curl "http://localhost:8080/api/token?userId=10001&ticketId=10086"
-
-curl -X POST http://localhost:8080/api/buy \
-  -H "Content-Type: application/json" \
-  -H "X-Gateway-Attestation: <gatewayAttestation from /api/token>" \
-  -d '{"orderNo":"ORD-001","userId":10001,"ticketId":10086,"passengerId":20001,"token":"<token>"}'
-```
-
-启动时会按 `application.yml` 自动写入 Demo 场次（ticket `10086`，库存 100）。
-
-环境变量：`REDIS_HOST`、`REDIS_PORT`、`REDIS_PASSWORD`（可选）。
-
-### Demo Profile（CLI 时序 + 5 秒超时取消）
-
+或者使用特定的 Demo Profile（支持 CLI 简化输出和 5 秒超时自动取消）：
 ```bash
 mvn spring-boot:run -Dspring-boot.run.profiles=demo
 ```
