@@ -33,10 +33,15 @@ public class RedisStockService {
      * 预扣库存总入口：首选分片 → Fallback → 售罄 / Fallback 耗尽。
      */
     public DeductResult deduct(long ticketId, long userId, long passengerId, String orderNo, long priceVersion) {
+        return deduct(ticketId, userId, passengerId, orderNo, priceVersion, null);
+    }
+
+    public DeductResult deduct(
+            long ticketId, long userId, long passengerId, String orderNo, long priceVersion, Long couponId) {
         int preferred = shardRouter.preferredShard(userId);
         List<Integer> emptyShards = new ArrayList<>();
 
-        DeductResult first = tryDeductShard(ticketId, preferred, passengerId, orderNo, priceVersion);
+        DeductResult first = tryDeductShard(ticketId, preferred, passengerId, orderNo, priceVersion, couponId);
         if (first.isSuccess()) {
             return first;
         }
@@ -54,7 +59,7 @@ public class RedisStockService {
             if (next < 0) {
                 break;
             }
-            DeductResult fallback = tryDeductShard(ticketId, next, passengerId, orderNo, priceVersion);
+            DeductResult fallback = tryDeductShard(ticketId, next, passengerId, orderNo, priceVersion, couponId);
             if (fallback.isSuccess()) {
                 return DeductResult.fallbackSuccess(
                         fallback.getShardId(),
@@ -80,7 +85,13 @@ public class RedisStockService {
      * KEYS 顺序必须与 Lua 脚本一致：remain, shard, price, version, pending。
      */
     private DeductResult tryDeductShard(
-            long ticketId, int shardId, long passengerId, String orderNo, long priceVersion) {
+            long ticketId, int shardId, long passengerId, String orderNo, long priceVersion, Long couponId) {
+        String couponKey = "";
+        String couponArg = "";
+        if (couponId != null && couponId > 0) {
+            couponKey = ShardRouter.couponStateKey(ticketId, couponId);
+            couponArg = String.valueOf(couponId);
+        }
         List<Long> result = redis.executeDeduct(
                 ShardRouter.totalRemainKey(ticketId),
                 ShardRouter.shardStockKey(ticketId, shardId),
@@ -89,11 +100,13 @@ public class RedisStockService {
                 ShardRouter.pendingOrderKey(orderNo),
                 ShardRouter.cancelDoneKey(orderNo),
                 ShardRouter.passengerKey(ticketId, passengerId),
+                couponKey,
                 orderNo,
                 shardId,
                 priceVersion,
                 passengerId,
-                ticketId);
+                ticketId,
+                couponArg);
 
         long code = result.get(0);
         int retShard = result.get(1).intValue();

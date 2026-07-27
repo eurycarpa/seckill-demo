@@ -52,6 +52,9 @@ public class BuyRequest {
     @NotBlank
     private String token;
 
+    /** 可选优惠券 ID，触发 Redis 票+券双重预扣 */
+    private Long couponId;
+
     public String getOrderNo() {
         return orderNo;
     }
@@ -90,5 +93,13 @@ public class BuyRequest {
 
     public void setToken(String token) {
         this.token = token;
+    }
+
+    public Long getCouponId() {
+        return couponId;
+    }
+
+    public void setCouponId(Long couponId) {
+        this.couponId = couponId;
     }
 }

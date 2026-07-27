@@ -163,4 +163,24 @@ public class ShardRouter {
     public static String soldOutFlagKey(long ticketId, int shardId) {
         return "sold_out:" + ticketId + ":" + shardId;
     }
+
+    /** 优惠券可用态（开发计划阶段 2：与票库存同 Lua 预扣） */
+    public static String couponStateKey(long ticketId, long couponId) {
+        return "ticket:" + ticketId + ":coupon:" + couponId;
+    }
+
+    /** 创单结果快照，短轮询只读此 Key（阶段 3） */
+    public static String orderSnapshotKey(String orderNo) {
+        return "order:snapshot:" + orderNo;
+    }
+
+    /** 模拟 RocketMQ 半消息本地状态（阶段 2） */
+    public static String halfMessageKey(String orderNo) {
+        return "mq:half:" + orderNo;
+    }
+
+    /** 支付流水分布式锁 */
+    public static String paySerialLockKey(String paySerial) {
+        return "lock:pay:serial:" + paySerial;
+    }
 }

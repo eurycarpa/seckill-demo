@@ -49,9 +49,16 @@ seckill:
     total-stock: 100
     price-cent: 8800
     price-version: 12
+    demo-coupon-id: 9001
   mq:
     sync-mode: true
+    use-half-message: true
     payment-timeout-seconds: 600
+  order:
+    snapshot-ttl-seconds: 600
+  point:
+    points-per-yuan: 1
+    min-points: 10
   reconcile:
     enabled: false
     ticket-id: 10086

@@ -628,7 +628,7 @@ public class SeckillPressureTestRunner implements CommandLineRunner {
     /** 走 PaymentCallbackController HTTP 路径模拟支付（§五.3 支付回调） */
     private boolean simulatePaymentCallback(String orderNo, long priceCent) {
         Map<String, Object> resp = paymentCallbackController.onCallback(
-                new PaymentCallbackController.PaymentCallbackRequest(orderNo, priceCent, priceCent));
+                new PaymentCallbackController.PaymentCallbackRequest(orderNo, priceCent, priceCent, "MOCK"));
         Object paid = resp.get("paid");
         return Boolean.TRUE.equals(paid);
     }

@@ -44,9 +44,16 @@ public class TicketStockInitializer {
                 ticketId, totalStock, shardCount, priceCent, priceVersion);
     }
 
+    /** 写入演示优惠券 AVAILABLE 状态（阶段 2 双重预扣） */
+    public void seedDemoCoupon(long ticketId, long couponId) {
+        redis.setString(ShardRouter.couponStateKey(ticketId, couponId), "AVAILABLE");
+        log.info("[Redis] 初始化优惠券 ticket={} couponId={}", ticketId, couponId);
+    }
+
     /** 按 application.yml 中 demo 配置写入默认场次 */
     public void seedDemoTicket(SeckillProperties properties) {
         SeckillProperties.Demo demo = properties.getDemo();
         seed(demo.getTicketId(), demo.getTotalStock(), demo.getPriceCent(), demo.getPriceVersion());
+        seedDemoCoupon(demo.getTicketId(), demo.getDemoCouponId());
     }
 }

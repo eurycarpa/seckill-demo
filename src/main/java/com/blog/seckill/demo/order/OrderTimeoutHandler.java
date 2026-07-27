@@ -1,6 +1,7 @@
 package com.blog.seckill.demo.order;
 
 import com.blog.seckill.demo.cache.SoldOutLocalCache;
+import com.blog.seckill.demo.coupon.CouponTccService;
 import com.blog.seckill.demo.stock.RedisStockService;
 
 import org.slf4j.Logger;
@@ -37,34 +38,21 @@ public class OrderTimeoutHandler {
     private RedisStockService redisStockService;
     @Autowired
     private SoldOutLocalCache soldOutLocalCache;
+    @Autowired
+    private CouponTccService couponTccService;
 
-    /**
-     * 处理超时取消延迟消息。
-     * <p>
-     * <b>参数 shardId 从哪来？</b>
-     * 创单时从 OrderContext 写入订单表，或从 Redis pending:{orderNo} 读取。
-     * 必须是预扣时的分片，不能重新 hash(uid) 计算（可能还错分片）。
-     * <p>
-     * <b>幂等保证</b>：
-     * 重复消费同一条取消消息时，markCancelled 返回 false，不会重复 INCRBY。
-     *
-     * @param orderNo  待取消订单号
-     * @param ticketId 场次 ID
-     * @param shardId  预扣时记录的分片 ID
-     */
     public void handleTimeout(String orderNo, long ticketId, int shardId) {
-
         // Step 1：乐观锁取消订单
         // 若用户刚好在这瞬间完成支付，markCancelled 影响行数=0，竞态失败方直接退出
         boolean cancelled = orderService.markCancelled(orderNo);
 
         if (!cancelled) {
-            // 订单已是 PAID 或 CANCELLED，绝不能回补库存！
             log.debug("[示例代码] 取消未生效（可能已支付），禁止回补库存 orderNo={}", orderNo);
             return;
         }
 
-        // Step 2：回补 Redis 库存（还到原分片 + 增加全局 remain）
+        couponTccService.cancel(orderNo);
+
         int restored = redisStockService.restoreStock(ticketId, shardId, orderNo);
 
         if (restored != 1) {

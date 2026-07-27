@@ -5,7 +5,8 @@ import com.blog.seckill.demo.model.BuyRequest;
 import com.blog.seckill.demo.model.BuyResult;
 import com.blog.seckill.demo.model.DeductResult;
 import com.blog.seckill.demo.model.OrderContext;
-import com.blog.seckill.demo.mq.OrderMessageProducer;
+import com.blog.seckill.demo.mq.CreateOrderMessagingFacade;
+import com.blog.seckill.demo.order.OrderSnapshotService;
 import com.blog.seckill.demo.price.PriceSnapshotService;
 import com.blog.seckill.demo.security.GatewayAttestationService;
 import com.blog.seckill.demo.stock.RedisStockService;
@@ -41,7 +42,9 @@ public class SeckillController {
     @Autowired
     private RedisStockService redisStockService;
     @Autowired
-    private OrderMessageProducer messageProducer;
+    private CreateOrderMessagingFacade createOrderMessaging;
+    @Autowired
+    private OrderSnapshotService orderSnapshotService;
     @Autowired
     private PriceSnapshotService priceSnapshotService;
     @Autowired
@@ -74,15 +77,20 @@ public class SeckillController {
             // 分片本地售罄 ≠ 全场售罄，继续走 Redis Fallback
         }
 
+        createOrderMessaging.beginStockTransaction(orderNo);
+
         DeductResult deduct;
         try {
-            deduct = redisStockService.deduct(ticketId, userId, passengerId, orderNo, priceVersion);
+            deduct = redisStockService.deduct(
+                    ticketId, userId, passengerId, orderNo, priceVersion, req.getCouponId());
         } catch (Exception e) {
+            createOrderMessaging.rollbackStockTransaction(orderNo);
             log.error("Redis 预扣异常，快速失败（不穿透 DB 降级）", e);
             return BuyResult.rejected("系统繁忙，请稍后再试");
         }
 
         if (!deduct.isSuccess()) {
+            createOrderMessaging.rollbackStockTransaction(orderNo);
             if (deduct.getCode() == DeductResult.Code.ORDER_CANCELLED) {
                 return BuyResult.rejected("订单已超时取消，拒绝预扣");
             }
@@ -91,6 +99,9 @@ public class SeckillController {
             }
             if (deduct.getCode() == DeductResult.Code.PASSENGER_DUPLICATE) {
                 return BuyResult.rejected("该观演人本场次已购票");
+            }
+            if (deduct.getCode() == DeductResult.Code.COUPON_UNAVAILABLE) {
+                return BuyResult.rejected("优惠券不可用或已被占用");
             }
             if (deduct.getCode() == DeductResult.Code.FALLBACK_EXHAUSTED) {
                 for (int emptyShard : deduct.getEmptyShards()) {
@@ -116,8 +127,11 @@ public class SeckillController {
         ctx.setShardId(deduct.getShardId());
         ctx.setSnapshotPrice(deduct.getSnapshotPrice());
         ctx.setPriceVersion(deduct.getPriceVersion());
+        ctx.setTxId(orderNo);
+        ctx.setCouponId(req.getCouponId());
 
-        messageProducer.sendCreateOrderMessage(ctx);
+        createOrderMessaging.afterDeductSuccess(ctx);
+        orderSnapshotService.writeQueued(orderNo);
         return BuyResult.queuing(orderNo);
     }
 }

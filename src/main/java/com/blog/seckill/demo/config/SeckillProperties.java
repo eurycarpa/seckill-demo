@@ -16,6 +16,8 @@ public class SeckillProperties {
     private final Reconcile reconcile = new Reconcile();
     private final Security security = new Security();
     private final Outbox outbox = new Outbox();
+    private final Order order = new Order();
+    private final Point point = new Point();
 
     public Token getToken() {
         return token;
@@ -47,6 +49,14 @@ public class SeckillProperties {
 
     public Outbox getOutbox() {
         return outbox;
+    }
+
+    public Order getOrder() {
+        return order;
+    }
+
+    public Point getPoint() {
+        return point;
     }
 
     public static class Token {
@@ -128,6 +138,7 @@ public class SeckillProperties {
         private int totalStock = 100;
         private long priceCent = 8800L;
         private long priceVersion = 12L;
+        private long demoCouponId = 9001L;
 
         public boolean isRunSequence() {
             return runSequence;
@@ -176,11 +187,21 @@ public class SeckillProperties {
         public void setPriceVersion(long priceVersion) {
             this.priceVersion = priceVersion;
         }
+
+        public long getDemoCouponId() {
+            return demoCouponId;
+        }
+
+        public void setDemoCouponId(long demoCouponId) {
+            this.demoCouponId = demoCouponId;
+        }
     }
 
     public static class Mq {
         private boolean syncMode = true;
         private int paymentTimeoutSeconds = 600;
+        /** 开发计划阶段 2：库存路径半消息（本地 Redis 模拟，生产换 RocketMQ 事务消息） */
+        private boolean useHalfMessage = true;
 
         public boolean isSyncMode() {
             return syncMode;
@@ -196,6 +217,14 @@ public class SeckillProperties {
 
         public void setPaymentTimeoutSeconds(int paymentTimeoutSeconds) {
             this.paymentTimeoutSeconds = paymentTimeoutSeconds;
+        }
+
+        public boolean isUseHalfMessage() {
+            return useHalfMessage;
+        }
+
+        public void setUseHalfMessage(boolean useHalfMessage) {
+            this.useHalfMessage = useHalfMessage;
         }
     }
 
@@ -261,6 +290,40 @@ public class SeckillProperties {
 
         public void setDispatchIntervalMs(long dispatchIntervalMs) {
             this.dispatchIntervalMs = dispatchIntervalMs;
+        }
+    }
+
+    public static class Order {
+        /** 订单结果快照 TTL（秒），短轮询只读 */
+        private int snapshotTtlSeconds = 600;
+
+        public int getSnapshotTtlSeconds() {
+            return snapshotTtlSeconds;
+        }
+
+        public void setSnapshotTtlSeconds(int snapshotTtlSeconds) {
+            this.snapshotTtlSeconds = snapshotTtlSeconds;
+        }
+    }
+
+    public static class Point {
+        private long pointsPerYuan = 1;
+        private long minPoints = 10;
+
+        public long getPointsPerYuan() {
+            return pointsPerYuan;
+        }
+
+        public void setPointsPerYuan(long pointsPerYuan) {
+            this.pointsPerYuan = pointsPerYuan;
+        }
+
+        public long getMinPoints() {
+            return minPoints;
+        }
+
+        public void setMinPoints(long minPoints) {
+            this.minPoints = minPoints;
         }
     }
 }

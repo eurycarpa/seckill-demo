@@ -46,6 +46,11 @@ public class OrderContext {
     /** 是否是 Redis 降级订单 */
     private boolean redisDegraded;
 
+    /** 分布式事务分支 ID，示例中与 orderNo 相同 */
+    private String txId;
+
+    private Long couponId;
+
     public String getOrderNo() {
         return orderNo;
     }
@@ -108,5 +113,21 @@ public class OrderContext {
 
     public void setRedisDegraded(boolean redisDegraded) {
         this.redisDegraded = redisDegraded;
+    }
+
+    public String getTxId() {
+        return txId;
+    }
+
+    public void setTxId(String txId) {
+        this.txId = txId;
+    }
+
+    public Long getCouponId() {
+        return couponId;
+    }
+
+    public void setCouponId(Long couponId) {
+        this.couponId = couponId;
     }
 }

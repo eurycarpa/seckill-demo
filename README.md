@@ -1,6 +1,6 @@
 # 秒杀系统代码示例（Spring Boot）
 
-对应博文：[01 - 如何设计一个绝不超卖的秒杀系统？](http://blog.heidong.icu/#/post/high-concurrency-ticket-system)
+对应博文：[如何设计一个绝不超卖的秒杀系统？](http://blog.heidong.icu/#/post/high-concurrency-ticket-system)
 
 基于 **Spring Boot 3.3 + Redisson** 的可运行 Web 服务，保留博文全链路注释源码。
 
@@ -56,6 +56,7 @@
 | 2 | `api/SseStreamController.java` | §五.1 SSE |
 | 3 | `api/TimeSyncController.java` | §二 倒计时 |
 | 4 | `api/PaymentCallbackController.java` | §四.4、§五.3 |
+| 4b | `api/OrderStatusController.java` | 开发计划阶段 3 快照轮询 |
 | 5 | `token/SeckillTokenService.java` | §二 HMAC |
 | 6 | `cache/SoldOutLocalCache.java` | §四.1 |
 | 7 | `stock/*` + `lua/deduct.lua` | §four.2/§four.3/§four.4 |
@@ -63,6 +64,23 @@
 | 9 | `order/*` | §五.3、§六 |
 | 10 | `reconcile/StockReconcileJob.java` | §七.2 |
 | 11 | `infrastructure/MonitoringNotes.java` | §七.1 |
+| 12 | `architecture/DevelopmentPlanMappingNotes.java` | [开发计划博文](../../public/posts/开发计划/ticket-system-architecture-plan.md) |
+| 13 | `coupon/*` + `payment/*` + `point/*` | 开发计划阶段 2~4 |
+| 14 | `mq/StockHalfMessageCoordinator.java` | 开发计划阶段 2 半消息语义 |
+
+## 与《分布式资金与购票业务系统架构开发计划》对照
+
+单进程内用包名模拟微服务边界（生产可拆独立应用 + Nacos + RocketMQ 集群）：
+
+| 计划阶段 | 示例包 / 类 | 说明 |
+| --- | --- | --- |
+| 1 网关 | `gateway/*`、`security/GatewayAttestationService` | 独立 Gateway 见 `gateway/` 示例配置 |
+| 2 预扣 + 半消息 | `stock/*`、`lua/deduct.lua`（可选 `couponId`）、`mq/StockHalfMessageCoordinator` | `seckill.mq.use-half-message` 默认开启 |
+| 3 创单 + TCC + 快照 | `order/OrderSnapshotService`、`coupon/CouponTccService`、`GET /api/order/status/{orderNo}` | 轮询只读 Redis，不打 MySQL |
+| 4 支付 + 积分 | `payment/PaymentService`、`point/PointGrantService` | `lock:pay:serial` + `uk_pay_serial` |
+| 5 对账 | `reconcile/PaymentReconcileJob`、`StockReconcileJob` | T+1 单边账自愈为模拟标记 |
+
+购票时可传可选字段 `couponId`（Demo 默认券 `9001`，初始化见 `TicketStockInitializer.seedDemoCoupon`）。
 
 带 `*Notes` 后缀的文件为博文对照注释，不参与 Spring 组件扫描；同名无后缀类为实际 REST 实现。
 
@@ -203,4 +221,4 @@ mvn spring-boot:run -Dspring-boot.run.profiles=demo
 
 ## 在秒杀博文中浏览
 
-博文 [01 - 如何设计一个绝不超卖的秒杀系统？](http://blog.heidong.icu/#/post/high-concurrency-ticket-system) 附录已嵌入交互代码浏览器，可直接点选左侧文件查看源码。构建时 `examples/` 会同步到 `public/examples/` 供前端加载。
+博文 [如何设计一个绝不超卖的秒杀系统？](http://blog.heidong.icu/#/post/high-concurrency-ticket-system) 附录已嵌入交互代码浏览器，可直接点选左侧文件查看源码。构建时 `examples/` 会同步到 `public/examples/` 供前端加载。

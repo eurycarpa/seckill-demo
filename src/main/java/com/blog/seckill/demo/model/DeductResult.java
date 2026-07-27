@@ -28,7 +28,8 @@ public class DeductResult {
         FALLBACK_EXHAUSTED,
         ORDER_CANCELLED,
         PRICE_VERSION_MISMATCH,
-        PASSENGER_DUPLICATE
+        PASSENGER_DUPLICATE,
+        COUPON_UNAVAILABLE
     }
 
     private final Code code;
@@ -95,8 +96,13 @@ public class DeductResult {
         return new DeductResult(Code.PASSENGER_DUPLICATE, -1, 0, 0, List.of());
     }
 
+    /** 优惠券不可用或已被锁定（Lua 双重预扣） */
+    public static DeductResult couponUnavailable() {
+        return new DeductResult(Code.COUPON_UNAVAILABLE, -1, 0, 0, List.of());
+    }
+
     /**
-     * 解析 Lua 返回值：code 1=成功, 0=全场售罄, -1=本分片空, -2=已取消, -3=版本不匹配, -4=观演人重复
+     * 解析 Lua 返回值：code 1=成功, 0=全场售罄, -1=本分片空, -2=已取消, -3=版本不匹配, -4=观演人重复, -5=优惠券不可用
      */
     public static DeductResult fromLua(long code, int shardId, long snapshotPrice, long priceVersion) {
         if (code == 1) {
@@ -116,6 +122,9 @@ public class DeductResult {
         }
         if (code == -4) {
             return passengerDuplicate();
+        }
+        if (code == -5) {
+            return couponUnavailable();
         }
         return soldOut();
     }

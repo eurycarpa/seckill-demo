@@ -1,9 +1,11 @@
 package com.blog.seckill.demo.mq;
 
 import com.blog.seckill.demo.api.SseNotifier;
+import com.blog.seckill.demo.coupon.CouponTccService;
 import com.blog.seckill.demo.model.DuplicateOrderException;
 import com.blog.seckill.demo.model.OrderContext;
 import com.blog.seckill.demo.order.OrderService;
+import com.blog.seckill.demo.order.OrderSnapshotService;
 import com.blog.seckill.demo.redis.SeckillRedisClient;
 import com.blog.seckill.demo.stock.RedisStockService;
 import com.blog.seckill.demo.stock.ShardRouter;
@@ -31,6 +33,10 @@ public class OrderMessageConsumer {
     private RedisStockService stockService;
     @Autowired
     private SseNotifier sseNotifier;
+    @Autowired
+    private CouponTccService couponTccService;
+    @Autowired
+    private OrderSnapshotService orderSnapshotService;
 
     public void onMessage(OrderContext ctx) {
         String bizKey = ShardRouter.orderProcessedKey(ctx.getOrderNo());
@@ -40,12 +46,23 @@ public class OrderMessageConsumer {
         }
 
         try {
+            if (ctx.getCouponId() != null && ctx.getCouponId() > 0) {
+                String txId = ctx.getTxId() != null ? ctx.getTxId() : ctx.getOrderNo();
+                if (!couponTccService.tryLock(txId, ctx.getCouponId())) {
+                    stockService.restoreStock(ctx.getTicketId(), ctx.getShardId(), ctx.getOrderNo());
+                    orderSnapshotService.writeFailed(ctx.getOrderNo(), "优惠券 TCC Try 失败");
+                    notifyClient(ctx.getOrderNo(), "FAILED");
+                    return;
+                }
+            }
             orderService.createOrder(ctx);
+            orderSnapshotService.writeSuccess(ctx.getOrderNo());
             notifyClient(ctx.getOrderNo(), "SUCCESS");
 
         } catch (DuplicateOrderException e) {
             if (e.getReason() == DuplicateOrderException.Reason.PASSENGER) {
                 stockService.restoreStock(ctx.getTicketId(), ctx.getShardId(), ctx.getOrderNo());
+                couponTccService.cancel(ctx.getOrderNo());
                 log.warn("[示例代码] 观演人重复购票（兜底），已回补 Redis orderNo={} passengerId={}",
                         ctx.getOrderNo(), ctx.getPassengerId());
             } else {

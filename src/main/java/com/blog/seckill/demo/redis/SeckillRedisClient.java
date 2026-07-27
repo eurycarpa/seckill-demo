@@ -74,6 +74,10 @@ public class SeckillRedisClient implements AutoCloseable {
         }
     }
 
+    public RedissonClient getRedissonClient() {
+        return redisson;
+    }
+
     public List<Long> executeDeduct(
             String remainKey,
             String shardKey,
@@ -82,23 +86,34 @@ public class SeckillRedisClient implements AutoCloseable {
             String pendingKey,
             String cancelDoneKey,
             String passengerKey,
+            String couponKey,
             String orderNo,
             int shardId,
             long priceVersion,
             long passengerId,
-            long ticketId) {
+            long ticketId,
+            String couponId) {
+        List<Object> keys = new ArrayList<>();
+        keys.add(remainKey);
+        keys.add(shardKey);
+        keys.add(priceKey);
+        keys.add(versionKey);
+        keys.add(pendingKey);
+        keys.add(cancelDoneKey);
+        keys.add(passengerKey);
+        keys.add(couponKey == null ? "" : couponKey);
+
         List<Object> raw = redisson.getScript().evalSha(
                 RScript.Mode.READ_WRITE,
                 deductSha,
                 RScript.ReturnType.MULTI,
-                Arrays.asList(
-                        remainKey, shardKey, priceKey, versionKey,
-                        pendingKey, cancelDoneKey, passengerKey),
+                keys,
                 orderNo,
                 String.valueOf(shardId),
                 String.valueOf(priceVersion),
                 String.valueOf(passengerId),
-                String.valueOf(ticketId));
+                String.valueOf(ticketId),
+                couponId == null ? "" : couponId);
         if (raw == null || raw.size() < 4) {
             throw new IllegalStateException("deduct.lua 返回值异常: " + raw);
         }

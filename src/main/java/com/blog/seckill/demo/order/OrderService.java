@@ -36,6 +36,7 @@ public class OrderService {
             entity.setSnapshotPrice(ctx.getSnapshotPrice());
             entity.setPriceVersion(ctx.getPriceVersion());
             entity.setRedisDegraded(ctx.isRedisDegraded());
+            entity.setCouponId(ctx.getCouponId());
             entity.setStatus(OrderStatus.UNPAID);
 
             orderRepository.saveAndFlush(entity);

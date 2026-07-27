@@ -24,6 +24,8 @@ public class OrderEntity {
     private long priceVersion;
     private boolean redisDegraded;
 
+    private Long couponId;
+
     @Enumerated(EnumType.STRING)
     private OrderService.OrderStatus status;
 
@@ -89,6 +91,14 @@ public class OrderEntity {
 
     public void setRedisDegraded(boolean redisDegraded) {
         this.redisDegraded = redisDegraded;
+    }
+
+    public Long getCouponId() {
+        return couponId;
+    }
+
+    public void setCouponId(Long couponId) {
+        this.couponId = couponId;
     }
 
     public OrderService.OrderStatus getStatus() {
